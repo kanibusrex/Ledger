@@ -1,0 +1,1257 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<title>Ledger — household budget & bills</title>
+<meta name="theme-color" content="#0d5e6e" />
+<link rel="manifest" href="manifest.json" />
+<link rel="apple-touch-icon" href="icon-180.png" />
+<link rel="icon" href="icon-32.png" sizes="32x32" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@200;300;400;500;600;700&display=swap" rel="stylesheet" />
+<style>
+  :root {
+    --bg-1: #0f766e;
+    --bg-2: #0b3b46;
+    --glass: rgba(255, 255, 255, 0.10);
+    --glass-strong: rgba(255, 255, 255, 0.16);
+    --glass-border: rgba(255, 255, 255, 0.18);
+    --text: rgba(255, 255, 255, 0.96);
+    --text-dim: rgba(255, 255, 255, 0.62);
+    --text-faint: rgba(255, 255, 255, 0.40);
+    --accent: #fbbf24;
+    --pos: #34d399;
+    --warn: #fbbf24;
+    --neg: #f87171;
+    --field: rgba(0, 0, 0, 0.22);
+    --shadow: 0 20px 50px rgba(0, 0, 0, 0.30);
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { min-height: 100%; }
+
+  body {
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    color: var(--text);
+    background: linear-gradient(150deg, var(--bg-1), var(--bg-2));
+    background-attachment: fixed;
+    min-height: 100vh;
+    display: flex;
+    justify-content: center;
+    padding: clamp(1rem, 3.5vw, 2.4rem);
+    padding-top: max(clamp(1rem, 3.5vw, 2.4rem), env(safe-area-inset-top));
+    -webkit-font-smoothing: antialiased;
+    overflow-x: hidden;
+  }
+  body::before, body::after {
+    content: ""; position: fixed; border-radius: 50%; filter: blur(90px); opacity: 0.30; pointer-events: none; z-index: 0;
+  }
+  body::before { width: 46vw; height: 46vw; background: rgba(52, 211, 153, 0.5); top: -14vw; right: -8vw; }
+  body::after  { width: 40vw; height: 40vw; background: rgba(251, 191, 36, 0.28); bottom: -16vw; left: -8vw; }
+
+  .wrap { position: relative; z-index: 1; width: 100%; max-width: 900px; display: flex; flex-direction: column; gap: clamp(1rem, 2.5vw, 1.5rem); }
+
+  .rise { opacity: 0; transform: translateY(16px); animation: rise 0.7s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
+  .d1 { animation-delay: 0.04s; } .d2 { animation-delay: 0.12s; } .d3 { animation-delay: 0.22s; }
+  @keyframes rise { to { opacity: 1; transform: none; } }
+  @keyframes pop { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+
+  /* header */
+  header { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+  .brand { display: flex; align-items: center; gap: 0.7rem; font-size: clamp(1.15rem, 3vw, 1.4rem); font-weight: 600; letter-spacing: -0.01em; }
+  .brand img { width: 34px; height: 34px; border-radius: 9px; box-shadow: 0 4px 14px rgba(0,0,0,0.35); }
+  .brand .tag { font-size: 0.72rem; font-weight: 500; color: var(--text-faint); display: block; letter-spacing: 0.02em; margin-top: 1px; }
+  .bell {
+    display: flex; align-items: center; gap: 0.45rem; background: var(--glass); border: 1px solid var(--glass-border);
+    color: var(--text-dim); border-radius: 999px; padding: 0.5rem 0.9rem; font: inherit; font-size: 0.82rem; font-weight: 500;
+    cursor: pointer; backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px); transition: all 0.2s; white-space: nowrap;
+  }
+  .bell:hover { background: var(--glass-strong); color: var(--text); }
+  .bell.on { color: var(--pos); border-color: rgba(52, 211, 153, 0.5); }
+
+  /* summary */
+  .summary { display: grid; grid-template-columns: 1.15fr 1fr; gap: clamp(0.8rem, 2vw, 1.2rem); }
+  @media (max-width: 640px) { .summary { grid-template-columns: 1fr; } }
+  .card {
+    background: var(--glass); border: 1px solid var(--glass-border); border-radius: 22px;
+    padding: clamp(1.1rem, 3vw, 1.5rem); backdrop-filter: blur(24px); -webkit-backdrop-filter: blur(24px); box-shadow: var(--shadow);
+  }
+  .net-card .label, .mini-label { font-size: 0.72rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.13em; color: var(--text-dim); }
+  .net { font-size: clamp(2.2rem, 8vw, 3rem); font-weight: 300; letter-spacing: -0.02em; margin: 0.35rem 0 0.5rem; font-variant-numeric: tabular-nums; line-height: 1; }
+  .net.neg { color: var(--neg); }
+  .net-sub { display: flex; gap: 1.1rem; font-size: 0.85rem; color: var(--text-dim); flex-wrap: wrap; }
+  .net-sub b { font-weight: 600; color: var(--text); font-variant-numeric: tabular-nums; }
+  .net-sub .dot-pos { color: var(--pos); } .net-sub .dot-neg { color: var(--neg); }
+
+  .mini-cards { display: grid; grid-template-rows: repeat(3, 1fr); gap: clamp(0.8rem, 2vw, 1.2rem); }
+  .mini { display: flex; align-items: center; justify-content: space-between; }
+  .mini-val { font-size: 1.15rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+
+  /* tabs */
+  .tabs { display: flex; gap: 0.3rem; background: rgba(0,0,0,0.18); border: 1px solid var(--glass-border); border-radius: 16px; padding: 0.3rem; backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px); }
+  .tabs button {
+    flex: 1; background: transparent; border: none; color: var(--text-dim); font: inherit; font-size: 0.88rem; font-weight: 500;
+    padding: 0.6rem 0.5rem; border-radius: 12px; cursor: pointer; transition: all 0.2s;
+  }
+  .tabs button:hover { color: var(--text); }
+  .tabs button.active { background: var(--glass-strong); color: var(--text); box-shadow: 0 2px 10px rgba(0,0,0,0.2); }
+
+  .view { display: none; flex-direction: column; gap: clamp(0.9rem, 2vw, 1.3rem); }
+  .view.active { display: flex; animation: pop 0.35s ease; }
+
+  .view-head { display: flex; align-items: center; justify-content: space-between; gap: 0.8rem; }
+  .view-head h2 { font-size: 1.05rem; font-weight: 600; }
+  .btn {
+    background: var(--accent); color: #3a2c05; border: none; border-radius: 12px; font: inherit; font-size: 0.86rem; font-weight: 600;
+    padding: 0.55rem 1rem; cursor: pointer; transition: all 0.18s; display: inline-flex; align-items: center; gap: 0.4rem;
+  }
+  .btn:hover { filter: brightness(1.07); transform: translateY(-1px); }
+  .btn:active { transform: scale(0.97); }
+  .btn.ghost { background: var(--glass); border: 1px solid var(--glass-border); color: var(--text); }
+  .btn.ghost:hover { background: var(--glass-strong); filter: none; }
+  .btn.danger { background: transparent; border: 1px solid rgba(248,113,113,0.5); color: #ffb4b4; }
+  .btn.danger:hover { background: rgba(248,113,113,0.14); filter: none; }
+  .btn.small { padding: 0.4rem 0.7rem; font-size: 0.78rem; }
+
+  /* account cards */
+  .acct-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: clamp(0.8rem, 2vw, 1.1rem); }
+  .acct {
+    background: var(--glass); border: 1px solid var(--glass-border); border-radius: 18px; padding: 1.1rem 1.15rem;
+    backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); display: flex; flex-direction: column; gap: 0.55rem; position: relative;
+    transition: transform 0.2s, background 0.2s;
+  }
+  .acct:hover { transform: translateY(-2px); background: var(--glass-strong); }
+  .acct-top { display: flex; align-items: flex-start; gap: 0.6rem; }
+  .acct-ico { font-size: 1.5rem; line-height: 1; }
+  .acct-name { font-weight: 600; font-size: 0.98rem; }
+  .acct-inst { font-size: 0.76rem; color: var(--text-faint); margin-top: 1px; }
+  .acct-bal { font-size: 1.5rem; font-weight: 300; font-variant-numeric: tabular-nums; letter-spacing: -0.01em; }
+  .acct-bal.liab { color: var(--neg); }
+  .acct-meta { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; }
+  .pill { font-size: 0.68rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-dim); background: rgba(0,0,0,0.2); padding: 0.2rem 0.5rem; border-radius: 999px; }
+  .pill.liab { color: #ffc4c4; background: rgba(248,113,113,0.16); }
+  .acct-when { font-size: 0.7rem; color: var(--text-faint); }
+  .acct-actions { display: flex; gap: 0.4rem; margin-top: 0.15rem; }
+  .link-btn { background: none; border: none; color: var(--text-dim); font: inherit; font-size: 0.78rem; cursor: pointer; padding: 0.2rem 0; transition: color 0.18s; }
+  .link-btn:hover { color: var(--text); }
+  .link-btn.del:hover { color: var(--neg); }
+  .spark { display: block; width: 100%; height: 26px; margin-top: 0.1rem; }
+
+  /* bills list */
+  .bill-list { display: flex; flex-direction: column; gap: 0.55rem; }
+  .bill {
+    background: var(--glass); border: 1px solid var(--glass-border); border-radius: 16px; padding: 0.85rem 1rem;
+    backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px); display: flex; align-items: center; gap: 0.85rem;
+    animation: pop 0.3s ease; transition: background 0.2s;
+  }
+  .bill:hover { background: var(--glass-strong); }
+  .bill-ico { font-size: 1.5rem; width: 1.9rem; text-align: center; flex-shrink: 0; }
+  .bill-main { flex: 1; min-width: 0; }
+  .bill-name { font-weight: 600; font-size: 0.96rem; display: flex; align-items: center; gap: 0.45rem; flex-wrap: wrap; }
+  .bill-sub { font-size: 0.76rem; color: var(--text-faint); margin-top: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .bill-right { display: flex; flex-direction: column; align-items: flex-end; gap: 0.35rem; flex-shrink: 0; }
+  .bill-amt { font-weight: 600; font-size: 1.02rem; font-variant-numeric: tabular-nums; }
+  .badge { font-size: 0.7rem; font-weight: 600; padding: 0.2rem 0.55rem; border-radius: 999px; white-space: nowrap; }
+  .badge.ok { color: var(--pos); background: rgba(52,211,153,0.15); }
+  .badge.soon { color: var(--warn); background: rgba(251,191,36,0.16); }
+  .badge.today { color: #3a2c05; background: var(--warn); }
+  .badge.over { color: #fff; background: rgba(248,113,113,0.9); }
+  .badge.paid { color: var(--text-dim); background: rgba(255,255,255,0.1); }
+  .tag-mini { font-size: 0.62rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: var(--pos); background: rgba(52,211,153,0.14); padding: 0.1rem 0.4rem; border-radius: 5px; }
+  .bill-actions { display: flex; gap: 0.3rem; align-items: center; }
+  .icon-act { background: rgba(0,0,0,0.18); border: 1px solid var(--glass-border); color: var(--text-dim); border-radius: 9px; width: 30px; height: 30px; cursor: pointer; font-size: 0.9rem; display: grid; place-items: center; transition: all 0.18s; }
+  .icon-act:hover { background: var(--glass-strong); color: var(--text); }
+  .icon-act.pay:hover { background: var(--pos); color: #063a2a; border-color: transparent; }
+
+  .empty { text-align: center; color: var(--text-faint); padding: 2.2rem 1rem; }
+  .empty .big { font-size: 2.2rem; margin-bottom: 0.6rem; }
+  .empty p { font-size: 0.92rem; margin-bottom: 1rem; line-height: 1.5; }
+  .empty .row { display: flex; gap: 0.6rem; justify-content: center; flex-wrap: wrap; }
+
+  .info {
+    background: rgba(0,0,0,0.16); border: 1px dashed var(--glass-border); border-radius: 16px; padding: 1rem 1.15rem;
+    font-size: 0.85rem; color: var(--text-dim); line-height: 1.55;
+  }
+  .info b { color: var(--text); font-weight: 600; }
+  .info .head { display: flex; align-items: center; gap: 0.5rem; font-weight: 600; color: var(--text); margin-bottom: 0.4rem; font-size: 0.9rem; }
+
+  /* settings */
+  .set-row { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 0.85rem 0; border-bottom: 1px solid rgba(255,255,255,0.08); }
+  .set-row:last-child { border-bottom: none; }
+  .set-row .lbl { font-size: 0.92rem; font-weight: 500; }
+  .set-row .desc { font-size: 0.76rem; color: var(--text-faint); margin-top: 2px; max-width: 42ch; }
+  .set-row select, .set-row input[type=number] {
+    background: var(--field); border: 1px solid var(--glass-border); border-radius: 10px; color: var(--text); font: inherit;
+    font-size: 0.9rem; padding: 0.5rem 0.7rem; outline: none; min-width: 90px;
+  }
+  .set-row .status { font-size: 0.78rem; font-weight: 600; }
+  .status.on { color: var(--pos); } .status.off { color: var(--text-faint); } .status.warn { color: var(--warn); }
+
+  /* modal */
+  .modal-bg { position: fixed; inset: 0; background: rgba(0,0,0,0.55); backdrop-filter: blur(6px); display: none; place-items: center; z-index: 50; padding: 1rem; }
+  .modal-bg.show { display: grid; animation: fade 0.22s ease; }
+  @keyframes fade { from { opacity: 0; } to { opacity: 1; } }
+  .modal {
+    background: linear-gradient(165deg, rgba(18,64,60,0.97), rgba(9,40,48,0.97)); border: 1px solid var(--glass-border);
+    border-radius: 22px; padding: 1.6rem; width: 100%; max-width: 440px; box-shadow: var(--shadow);
+    animation: rise 0.3s cubic-bezier(0.16,1,0.3,1); max-height: 90vh; overflow-y: auto;
+  }
+  .modal h3 { font-size: 1.15rem; font-weight: 600; margin-bottom: 1.1rem; }
+  .field { margin-bottom: 0.9rem; }
+  .field label { display: block; font-size: 0.76rem; font-weight: 500; color: var(--text-dim); margin-bottom: 0.35rem; }
+  .field input, .field select, .field textarea {
+    width: 100%; background: var(--field); border: 1px solid var(--glass-border); border-radius: 11px; color: var(--text);
+    font: inherit; font-size: 0.94rem; padding: 0.62rem 0.8rem; outline: none; transition: border-color 0.2s;
+  }
+  .field textarea { resize: vertical; min-height: 58px; }
+  .field input:focus, .field select:focus, .field textarea:focus { border-color: rgba(52,211,153,0.6); }
+  .field.two { display: grid; grid-template-columns: 1fr 1fr; gap: 0.7rem; }
+  .field.two > div label { display: block; font-size: 0.76rem; font-weight: 500; color: var(--text-dim); margin-bottom: 0.35rem; }
+  .check-row { display: flex; align-items: center; gap: 0.6rem; margin-bottom: 0.9rem; cursor: pointer; user-select: none; }
+  .check-row input { width: 18px; height: 18px; accent-color: var(--pos); }
+  .check-row span { font-size: 0.9rem; }
+  .modal-actions { display: flex; gap: 0.6rem; justify-content: space-between; align-items: center; margin-top: 0.4rem; }
+  .modal-actions .right { display: flex; gap: 0.6rem; margin-left: auto; }
+  .amount-wrap { position: relative; }
+  .amount-wrap .cur { position: absolute; left: 0.8rem; top: 50%; transform: translateY(-50%); color: var(--text-faint); font-size: 0.94rem; pointer-events: none; }
+  .amount-wrap input { padding-left: 1.7rem; }
+
+  .foot { text-align: center; font-size: 0.74rem; color: var(--text-faint); padding: 0.3rem 0 0.6rem; line-height: 1.6; }
+  a.inline { color: var(--pos); text-decoration: none; border-bottom: 1px dashed rgba(52,211,153,0.4); }
+</style>
+</head>
+<body>
+  <div class="wrap">
+    <header class="rise d1">
+      <div class="brand">
+        <img src="icon-192.png" alt="" />
+        <div>Ledger<span class="tag">household budget & bills</span></div>
+      </div>
+      <button class="bell" id="bell" title="Enable due-date alerts">🔔 <span id="bell-txt">Alerts off</span></button>
+    </header>
+
+    <section class="summary rise d1">
+      <div class="card net-card">
+        <div class="label">Net position</div>
+        <div class="net" id="net">—</div>
+        <div class="net-sub">
+          <span>Assets <b class="dot-pos" id="assets">—</b></span>
+          <span>Owed <b class="dot-neg" id="liabs">—</b></span>
+        </div>
+      </div>
+      <div class="card mini-cards">
+        <div class="mini"><span class="mini-label">Due in 7 days</span><span class="mini-val" id="due7">—</span></div>
+        <div class="mini"><span class="mini-label">Bills / month</span><span class="mini-val" id="permonth">—</span></div>
+        <div class="mini"><span class="mini-label">Accounts · Bills</span><span class="mini-val" id="counts">—</span></div>
+      </div>
+    </section>
+
+    <nav class="tabs rise d2">
+      <button data-tab="overview" class="active">Overview</button>
+      <button data-tab="accounts">Accounts</button>
+      <button data-tab="bills">Bills</button>
+      <button data-tab="settings">Settings</button>
+    </nav>
+
+    <main class="rise d2">
+      <section class="view active" id="view-overview"></section>
+
+      <section class="view" id="view-accounts">
+        <div class="view-head">
+          <h2>Accounts</h2>
+          <button class="btn" id="add-acct">＋ Add account</button>
+        </div>
+        <div class="acct-grid" id="acct-grid"></div>
+        <div class="info" id="sync-panel"></div>
+      </section>
+
+      <section class="view" id="view-bills">
+        <div class="view-head">
+          <h2>Bills</h2>
+          <button class="btn" id="add-bill">＋ Add bill</button>
+        </div>
+        <div class="bill-list" id="bill-list"></div>
+      </section>
+
+      <section class="view" id="view-settings">
+        <div class="card">
+          <div class="set-row">
+            <div><div class="lbl">Currency</div><div class="desc">Used for all amounts and formatting.</div></div>
+            <select id="set-currency"></select>
+          </div>
+          <div class="set-row">
+            <div><div class="lbl">Alert me before due</div><div class="desc">How many days ahead a bill should trigger an alert.</div></div>
+            <input type="number" id="set-alertdays" min="0" max="30" step="1" />
+          </div>
+          <div class="set-row">
+            <div><div class="lbl">Due-date notifications</div><div class="desc" id="notif-desc">Get a browser/OS notification while the app is open.</div></div>
+            <button class="btn ghost small" id="enable-notif">Enable</button>
+          </div>
+          <div class="set-row">
+            <div><div class="lbl">Background alerts</div><div class="desc">Check for due bills even when the app is closed (Chrome/Edge, installed app). Best-effort.</div></div>
+            <span class="status off" id="bg-status">Off</span>
+          </div>
+        </div>
+        <div class="card">
+          <div class="set-row">
+            <div><div class="lbl">Backup / restore</div><div class="desc">All data lives only in this browser. Export a JSON file to keep a copy or move devices.</div></div>
+            <div style="display:flex; gap:0.5rem;">
+              <button class="btn ghost small" id="export-btn">Export</button>
+              <button class="btn ghost small" id="import-btn">Import</button>
+            </div>
+          </div>
+          <div class="set-row">
+            <div><div class="lbl">Reset</div><div class="desc">Delete all accounts, bills, and settings from this browser.</div></div>
+            <button class="btn danger small" id="reset-btn">Clear all data</button>
+          </div>
+        </div>
+        <input type="file" id="import-file" accept="application/json" hidden />
+      </section>
+    </main>
+
+    <div class="foot rise d3">Your data stays private in this browser · Install from your browser menu to use it like an app</div>
+  </div>
+
+  <!-- Account modal -->
+  <div class="modal-bg" id="acct-modal">
+    <div class="modal">
+      <h3 id="acct-modal-title">Add account</h3>
+      <div class="field"><label>Account name</label><input id="a-name" placeholder="e.g. Everyday Checking" maxlength="40" /></div>
+      <div class="field"><label>Financial institution <span style="color:var(--text-faint)">(optional)</span></label><input id="a-inst" placeholder="e.g. Chase" maxlength="40" /></div>
+      <div class="field two">
+        <div><label>Type</label><select id="a-type"></select></div>
+        <div><label>Current balance</label><div class="amount-wrap"><span class="cur" id="a-cur">$</span><input id="a-bal" type="number" inputmode="decimal" step="0.01" placeholder="0.00" /></div></div>
+      </div>
+      <div id="a-sync-box" style="display:none">
+        <div class="info" style="margin-bottom:0.9rem">
+          <div class="head">🔗 Linked via SimpleFIN</div>
+          <span id="a-sync-info" style="font-size:0.82rem"></span>
+          <label class="check-row" style="margin:0.7rem 0 0.6rem"><input type="checkbox" id="a-flip" /><span>Bank reports the balance as negative (flip sign)</span></label>
+          <button class="btn ghost small" id="a-unlink" type="button">Unlink from bank</button>
+        </div>
+      </div>
+      <div class="modal-actions">
+        <button class="btn danger small" id="a-delete" style="display:none">Delete</button>
+        <div class="right">
+          <button class="btn ghost" id="a-cancel">Cancel</button>
+          <button class="btn" id="a-save">Save</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Bill modal -->
+  <div class="modal-bg" id="bill-modal">
+    <div class="modal">
+      <h3 id="bill-modal-title">Add bill</h3>
+      <div class="field"><label>Bill name</label><input id="b-name" placeholder="e.g. Rent" maxlength="40" /></div>
+      <div class="field two">
+        <div><label>Amount</label><div class="amount-wrap"><span class="cur" id="b-cur">$</span><input id="b-amt" type="number" inputmode="decimal" step="0.01" placeholder="0.00" /></div></div>
+        <div><label>Category</label><select id="b-cat"></select></div>
+      </div>
+      <div class="field two">
+        <div><label>Repeats</label><select id="b-freq"></select></div>
+        <div><label>Next due date</label><input id="b-due" type="date" /></div>
+      </div>
+      <div class="field"><label>Pay from <span style="color:var(--text-faint)">(optional)</span></label><select id="b-acct"></select></div>
+      <label class="check-row"><input type="checkbox" id="b-autopay" /><span>Autopay is set up (I still want the reminder)</span></label>
+      <div class="field"><label>Notes <span style="color:var(--text-faint)">(optional)</span></label><textarea id="b-notes" maxlength="200" placeholder="Account number, confirmation, etc."></textarea></div>
+      <div class="modal-actions">
+        <button class="btn danger small" id="b-delete" style="display:none">Delete</button>
+        <div class="right">
+          <button class="btn ghost" id="b-cancel">Cancel</button>
+          <button class="btn" id="b-save">Save</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Bank sync modal (content rendered dynamically) -->
+  <div class="modal-bg" id="sync-modal">
+    <div class="modal" id="sync-modal-inner"></div>
+  </div>
+
+<script>
+(function () {
+  "use strict";
+
+  /* ---------------- constants ---------------- */
+  const ACCOUNT_TYPES = [
+    { id: "checking",   label: "Checking",   icon: "🏦", liability: false },
+    { id: "savings",    label: "Savings",    icon: "🐷", liability: false },
+    { id: "cash",       label: "Cash",       icon: "💵", liability: false },
+    { id: "investment", label: "Investment", icon: "📈", liability: false },
+    { id: "credit",     label: "Credit card",icon: "💳", liability: true  },
+    { id: "loan",       label: "Loan",       icon: "🏛️", liability: true  }
+  ];
+  const CATEGORIES = [
+    { id: "housing",   label: "Housing",       icon: "🏠" },
+    { id: "utilities", label: "Utilities",     icon: "💡" },
+    { id: "internet",  label: "Phone / Internet", icon: "📶" },
+    { id: "insurance", label: "Insurance",     icon: "🛡️" },
+    { id: "loan",      label: "Loan / Credit", icon: "🏦" },
+    { id: "transport", label: "Transport",     icon: "🚗" },
+    { id: "subscription", label: "Subscription", icon: "🔁" },
+    { id: "health",    label: "Health",        icon: "🩺" },
+    { id: "groceries", label: "Groceries",     icon: "🛒" },
+    { id: "other",     label: "Other",         icon: "📦" }
+  ];
+  const FREQUENCIES = [
+    { id: "monthly",   label: "Monthly" },
+    { id: "weekly",    label: "Weekly" },
+    { id: "biweekly",  label: "Every 2 weeks" },
+    { id: "quarterly", label: "Quarterly" },
+    { id: "annually",  label: "Yearly" },
+    { id: "once",      label: "One time" }
+  ];
+  const CURRENCIES = ["USD", "EUR", "GBP", "CAD", "AUD", "JPY", "INR", "MXN", "BRL", "CHF"];
+  const acctType = (id) => ACCOUNT_TYPES.find(t => t.id === id) || ACCOUNT_TYPES[0];
+  const category = (id) => CATEGORIES.find(c => c.id === id) || CATEGORIES[CATEGORIES.length - 1];
+  const freqLabel = (id) => (FREQUENCIES.find(f => f.id === id) || {}).label || id;
+
+  /* ---------------- storage ---------------- */
+  const store = {
+    get(k, fb) { try { const v = localStorage.getItem("ledger." + k); return v === null ? fb : JSON.parse(v); } catch { return fb; } },
+    set(k, v) { try { localStorage.setItem("ledger." + k, JSON.stringify(v)); } catch {} }
+  };
+  const state = {
+    accounts: store.get("accounts", []),
+    bills: store.get("bills", []),
+    settings: Object.assign({ currency: "USD", alertDays: 3 }, store.get("settings", {})),
+    sync: Object.assign({ backend: "", token: "", autoHours: 0, lastSync: null }, store.get("sync", {}))
+  };
+  const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+
+  /* ---------------- IndexedDB (shared with service worker) ---------------- */
+  function idb() {
+    return new Promise((res, rej) => {
+      const r = indexedDB.open("ledger", 1);
+      r.onupgradeneeded = () => { if (!r.result.objectStoreNames.contains("meta")) r.result.createObjectStore("meta"); };
+      r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
+    });
+  }
+  function idbGet(key) { return idb().then(db => new Promise((res, rej) => { const t = db.transaction("meta").objectStore("meta").get(key); t.onsuccess = () => res(t.result); t.onerror = () => rej(t.error); })); }
+  function idbSet(key, val) { return idb().then(db => new Promise((res, rej) => { const t = db.transaction("meta", "readwrite").objectStore("meta").put(val, key); t.onsuccess = () => res(); t.onerror = () => rej(t.error); })); }
+
+  /* ---------------- date helpers ---------------- */
+  const toISO = (dt) => `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, "0")}-${String(dt.getDate()).padStart(2, "0")}`;
+  const todayISO = () => toISO(new Date());
+  function addDays(iso, n) { const [y, m, d] = iso.split("-").map(Number); const dt = new Date(y, m - 1, d); dt.setDate(dt.getDate() + n); return toISO(dt); }
+  function addMonths(iso, n) {
+    const [y, m, d] = iso.split("-").map(Number);
+    const dt = new Date(y, m - 1 + n, 1);
+    const last = new Date(dt.getFullYear(), dt.getMonth() + 1, 0).getDate();
+    dt.setDate(Math.min(d, last));
+    return toISO(dt);
+  }
+  function advance(iso, freq) {
+    switch (freq) {
+      case "weekly": return addDays(iso, 7);
+      case "biweekly": return addDays(iso, 14);
+      case "quarterly": return addMonths(iso, 3);
+      case "annually": return addMonths(iso, 12);
+      case "once": return null;
+      default: return addMonths(iso, 1);
+    }
+  }
+  function daysUntil(iso) { const t = new Date(); t.setHours(0, 0, 0, 0); const d = new Date(iso + "T00:00:00"); return Math.round((d - t) / 86400000); }
+  function fmtDate(iso) { const [y, m, d] = iso.split("-").map(Number); return new Date(y, m - 1, d).toLocaleDateString(undefined, { month: "short", day: "numeric" }); }
+  function relWhen(iso) { return new Date(iso + "T00:00:00").toLocaleDateString(undefined, { month: "long", day: "numeric" }); }
+
+  /* per-frequency monthly-equivalent for the "bills / month" figure */
+  function monthlyAmount(b) {
+    switch (b.freq) {
+      case "weekly": return b.amount * 52 / 12;
+      case "biweekly": return b.amount * 26 / 12;
+      case "quarterly": return b.amount / 3;
+      case "annually": return b.amount / 12;
+      case "once": return 0;
+      default: return b.amount;
+    }
+  }
+
+  /* ---------------- formatting ---------------- */
+  function money(n, opts) {
+    const cur = state.settings.currency || "USD";
+    try { return new Intl.NumberFormat(undefined, Object.assign({ style: "currency", currency: cur }, opts)).format(n); }
+    catch { return "$" + Number(n).toFixed(2); }
+  }
+  const money0 = (n) => money(n, { maximumFractionDigits: 0 });
+  function curSymbol() { try { return (0).toLocaleString(undefined, { style: "currency", currency: state.settings.currency }).replace(/[\d.,\s]/g, "") || "$"; } catch { return "$"; } }
+  const esc = (s) => { const d = document.createElement("div"); d.textContent = s == null ? "" : s; return d.innerHTML; };
+
+  /* ---------------- persistence ---------------- */
+  function save() {
+    store.set("accounts", state.accounts);
+    store.set("bills", state.bills);
+    store.set("settings", state.settings);
+    store.set("sync", state.sync);
+    syncSnapshot();
+    renderAll();
+    checkAndNotify();
+  }
+  function syncSnapshot() {
+    const bills = state.bills.filter(b => b.nextDue).map(b => ({ id: b.id, name: b.name, amount: b.amount, nextDue: b.nextDue }));
+    idbSet("billSnapshot", { bills, settings: { alertDays: state.settings.alertDays, currency: state.settings.currency } }).catch(() => {});
+  }
+
+  /* ---------------- derived / summary ---------------- */
+  function totals() {
+    let assets = 0, liab = 0;
+    for (const a of state.accounts) {
+      if (acctType(a.type).liability) liab += Number(a.balance) || 0;
+      else assets += Number(a.balance) || 0;
+    }
+    const due7 = state.bills.filter(b => b.nextDue && daysUntil(b.nextDue) <= 7).reduce((s, b) => s + (Number(b.amount) || 0), 0);
+    const perMonth = state.bills.reduce((s, b) => s + monthlyAmount(b), 0);
+    return { assets, liab, net: assets - liab, due7, perMonth };
+  }
+  function sortedBills() {
+    return [...state.bills].sort((a, b) => {
+      if (!a.nextDue) return 1; if (!b.nextDue) return -1;
+      return a.nextDue < b.nextDue ? -1 : a.nextDue > b.nextDue ? 1 : 0;
+    });
+  }
+  function dueBadge(iso) {
+    if (!iso) return { cls: "paid", text: "Paid off" };
+    const d = daysUntil(iso);
+    if (d < 0) return { cls: "over", text: `Overdue ${-d}d` };
+    if (d === 0) return { cls: "today", text: "Due today" };
+    if (d <= state.settings.alertDays) return { cls: "soon", text: `In ${d} day${d === 1 ? "" : "s"}` };
+    return { cls: "ok", text: `In ${d} days` };
+  }
+
+  /* ---------------- rendering ---------------- */
+  const $ = (id) => document.getElementById(id);
+
+  function renderSummary() {
+    const t = totals();
+    const netEl = $("net");
+    netEl.textContent = money0(t.net);
+    netEl.classList.toggle("neg", t.net < 0);
+    $("assets").textContent = money0(t.assets);
+    $("liabs").textContent = money0(t.liab);
+    $("due7").textContent = money0(t.due7);
+    $("permonth").textContent = money0(t.perMonth);
+    $("counts").textContent = `${state.accounts.length} · ${state.bills.length}`;
+  }
+
+  function renderOverview() {
+    const el = $("view-overview");
+    if (!state.accounts.length && !state.bills.length) {
+      el.innerHTML = `
+        <div class="card empty">
+          <div class="big">👋</div>
+          <p>Welcome to Ledger. Add the accounts you pay from and the bills you want to stay on top of —<br>everything is saved privately in this browser.</p>
+          <div class="row">
+            <button class="btn" id="ov-add-acct">＋ Add an account</button>
+            <button class="btn ghost" id="ov-add-bill">＋ Add a bill</button>
+            <button class="btn ghost" id="ov-sample">Load example data</button>
+          </div>
+        </div>`;
+      $("ov-add-acct").onclick = () => openAcct();
+      $("ov-add-bill").onclick = () => openBill();
+      $("ov-sample").onclick = loadSample;
+      return;
+    }
+    const upcoming = sortedBills().filter(b => b.nextDue).slice(0, 6);
+    const overdue = state.bills.filter(b => b.nextDue && daysUntil(b.nextDue) < 0).length;
+    el.innerHTML = `
+      <div class="card">
+        <div class="view-head" style="margin-bottom:0.9rem">
+          <h2>Upcoming${overdue ? ` <span style="color:var(--neg);font-size:0.8rem;font-weight:600">· ${overdue} overdue</span>` : ""}</h2>
+          <button class="btn ghost small" id="ov-goto-bills">All bills →</button>
+        </div>
+        <div class="bill-list" id="ov-list"></div>
+      </div>`;
+    const list = $("ov-list");
+    if (!upcoming.length) { list.innerHTML = `<div class="empty" style="padding:1.2rem">No scheduled bills yet.</div>`; }
+    else upcoming.forEach(b => list.appendChild(billRow(b)));
+    $("ov-goto-bills").onclick = () => switchTab("bills");
+  }
+
+  function sparkline(hist, liability) {
+    if (!hist || hist.length < 2) return "";
+    const vals = hist.slice(-12).map(h => h.balance);
+    const min = Math.min(...vals), max = Math.max(...vals), range = (max - min) || 1;
+    const w = 100, h = 26;
+    const pts = vals.map((v, i) => `${(i / (vals.length - 1) * w).toFixed(1)},${(h - (v - min) / range * h).toFixed(1)}`).join(" ");
+    const rising = vals[vals.length - 1] >= vals[0];
+    const good = liability ? !rising : rising;
+    const col = good ? "var(--pos)" : "var(--neg)";
+    return `<svg class="spark" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none"><polyline points="${pts}" fill="none" stroke="${col}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" opacity="0.85"/></svg>`;
+  }
+
+  function renderAccounts() {
+    const grid = $("acct-grid");
+    grid.innerHTML = "";
+    if (!state.accounts.length) {
+      grid.innerHTML = `<div class="empty" style="grid-column:1/-1">No accounts yet. Add checking, savings, credit cards, or loans to see your net position.</div>`;
+      return;
+    }
+    state.accounts.forEach(a => {
+      const t = acctType(a.type);
+      const card = document.createElement("div");
+      card.className = "acct";
+      const when = a.updatedAt ? new Date(a.updatedAt).toLocaleDateString(undefined, { month: "short", day: "numeric" }) : "—";
+      card.innerHTML = `
+        <div class="acct-top">
+          <span class="acct-ico">${t.icon}</span>
+          <div style="flex:1;min-width:0">
+            <div class="acct-name">${esc(a.name)}</div>
+            <div class="acct-inst">${esc(a.institution || t.label)}${a.sync && a.sync.provider === "simplefin" ? ' · 🔗 synced' : ''}</div>
+          </div>
+        </div>
+        <div class="acct-bal ${t.liability ? "liab" : ""}">${t.liability ? "−" : ""}${money(a.balance)}</div>
+        ${sparkline(a.history, t.liability)}
+        <div class="acct-meta">
+          <span class="pill ${t.liability ? "liab" : ""}">${t.liability ? "Owed" : t.label}</span>
+          <span class="acct-when">Updated ${when}</span>
+        </div>
+        <div class="acct-actions">
+          <button class="link-btn" data-act="balance">Update balance</button>
+          <button class="link-btn" data-act="edit">Edit</button>
+        </div>`;
+      card.querySelector('[data-act="balance"]').onclick = () => updateBalance(a.id);
+      card.querySelector('[data-act="edit"]').onclick = () => openAcct(a.id);
+      grid.appendChild(card);
+    });
+  }
+
+  function billRow(b) {
+    const cat = category(b.category);
+    const badge = dueBadge(b.nextDue);
+    const acct = b.accountId ? state.accounts.find(a => a.id === b.accountId) : null;
+    const sub = [b.nextDue ? `${freqLabel(b.freq)} · ${fmtDate(b.nextDue)}` : `${freqLabel(b.freq)}`, acct ? `from ${acct.name}` : ""].filter(Boolean).join("  ·  ");
+    const row = document.createElement("div");
+    row.className = "bill";
+    row.innerHTML = `
+      <span class="bill-ico">${cat.icon}</span>
+      <div class="bill-main">
+        <div class="bill-name">${esc(b.name)}${b.autopay ? `<span class="tag-mini">auto</span>` : ""}</div>
+        <div class="bill-sub">${esc(sub)}</div>
+      </div>
+      <div class="bill-right">
+        <span class="bill-amt">${money(b.amount)}</span>
+        <span class="badge ${badge.cls}">${badge.text}</span>
+      </div>
+      <div class="bill-actions">
+        ${b.nextDue ? `<button class="icon-act pay" title="Mark paid" data-act="pay">✓</button>` : ""}
+        <button class="icon-act" title="Edit" data-act="edit">✎</button>
+      </div>`;
+    const payBtn = row.querySelector('[data-act="pay"]');
+    if (payBtn) payBtn.onclick = () => markPaid(b.id);
+    row.querySelector('[data-act="edit"]').onclick = () => openBill(b.id);
+    return row;
+  }
+
+  function renderBills() {
+    const list = $("bill-list");
+    list.innerHTML = "";
+    if (!state.bills.length) { list.innerHTML = `<div class="empty">No bills yet. Add your recurring household bills to get due-date reminders.</div>`; return; }
+    sortedBills().forEach(b => list.appendChild(billRow(b)));
+  }
+
+  function renderSettings() {
+    const cs = $("set-currency");
+    if (!cs.dataset.built) { cs.innerHTML = CURRENCIES.map(c => `<option value="${c}">${c}</option>`).join(""); cs.dataset.built = "1"; }
+    cs.value = state.settings.currency;
+    $("set-alertdays").value = state.settings.alertDays;
+    // notifications
+    const perm = ("Notification" in window) ? Notification.permission : "unsupported";
+    const enBtn = $("enable-notif"), nd = $("notif-desc");
+    if (perm === "granted") { enBtn.textContent = "Enabled"; enBtn.disabled = true; enBtn.classList.add("status", "on"); nd.textContent = "On — you'll be alerted while the app is open (and in the background where supported)."; }
+    else if (perm === "denied") { enBtn.textContent = "Blocked"; enBtn.disabled = true; nd.textContent = "Notifications are blocked for this site in your browser settings."; }
+    else if (perm === "unsupported") { enBtn.textContent = "N/A"; enBtn.disabled = true; nd.textContent = "This browser doesn't support notifications."; }
+    else { enBtn.textContent = "Enable"; enBtn.disabled = false; }
+    updateBgStatus();
+  }
+
+  function renderAll() { renderSummary(); renderOverview(); renderAccounts(); renderBills(); renderSettings(); renderSyncPanel(); updateBell(); }
+
+  /* ---------------- account actions ---------------- */
+  let editAcctId = null;
+  function buildTypeSelect() { $("a-type").innerHTML = ACCOUNT_TYPES.map(t => `<option value="${t.id}">${t.icon}  ${t.label}</option>`).join(""); }
+  function openAcct(id) {
+    editAcctId = id || null;
+    buildTypeSelect();
+    $("a-cur").textContent = curSymbol();
+    const a = id ? state.accounts.find(x => x.id === id) : null;
+    $("acct-modal-title").textContent = a ? "Edit account" : "Add account";
+    $("a-name").value = a ? a.name : "";
+    $("a-inst").value = a ? (a.institution || "") : "";
+    $("a-type").value = a ? a.type : "checking";
+    $("a-bal").value = a ? a.balance : "";
+    $("a-delete").style.display = a ? "inline-flex" : "none";
+    const syncBox = $("a-sync-box");
+    if (a && a.sync && a.sync.provider === "simplefin") {
+      syncBox.style.display = "";
+      $("a-sync-info").textContent = `${a.sync.org || "SimpleFIN"} · synced ${a.sync.lastSync ? timeAgo(a.sync.lastSync) : "—"}. Balance updates automatically when you sync.`;
+      $("a-flip").checked = !!a.sync.flip;
+      $("a-flip").closest(".check-row").style.display = acctType(a.type).liability ? "" : "none";
+    } else {
+      syncBox.style.display = "none";
+    }
+    show("acct-modal"); setTimeout(() => $("a-name").focus(), 60);
+  }
+  function saveAcct() {
+    const name = $("a-name").value.trim();
+    const bal = parseFloat($("a-bal").value);
+    if (!name) { $("a-name").focus(); return; }
+    const balance = isNaN(bal) ? 0 : bal;
+    if (editAcctId) {
+      const a = state.accounts.find(x => x.id === editAcctId);
+      if (a) {
+        a.name = name; a.institution = $("a-inst").value.trim(); a.type = $("a-type").value;
+        if (a.sync && a.sync.provider === "simplefin") {
+          a.sync.flip = $("a-flip").checked;
+          const nb = (typeof a.sync.rawBalance === "number") ? applyRemote(a, a.sync.rawBalance) : balance;
+          if (a.balance !== nb) pushHistory(a, nb);
+          a.balance = nb;
+        } else {
+          if (a.balance !== balance) pushHistory(a, balance);
+          a.balance = balance;
+        }
+        a.updatedAt = new Date().toISOString();
+      }
+    } else {
+      const a = {
+        id: uid(), name, institution: $("a-inst").value.trim(), type: $("a-type").value,
+        balance, currency: state.settings.currency, updatedAt: new Date().toISOString(),
+        source: "manual", sync: null, history: [{ date: todayISO(), balance }]
+      };
+      state.accounts.push(a);
+    }
+    hide("acct-modal"); save();
+  }
+  function pushHistory(a, balance) {
+    a.history = a.history || [];
+    const today = todayISO();
+    const last = a.history[a.history.length - 1];
+    if (last && last.date === today) last.balance = balance;
+    else a.history.push({ date: today, balance });
+    if (a.history.length > 60) a.history = a.history.slice(-60);
+  }
+  function updateBalance(id) {
+    const a = state.accounts.find(x => x.id === id); if (!a) return;
+    const v = prompt(`New balance for ${a.name}` + (acctType(a.type).liability ? " (amount owed)" : "") + ":", a.balance);
+    if (v === null) return;
+    const n = parseFloat(v); if (isNaN(n)) return;
+    pushHistory(a, n); a.balance = n; a.updatedAt = new Date().toISOString(); save();
+  }
+  function deleteAcct() {
+    if (!editAcctId) return;
+    if (!confirm("Delete this account? Bills paid from it will keep their history but lose the link.")) return;
+    state.accounts = state.accounts.filter(a => a.id !== editAcctId);
+    state.bills.forEach(b => { if (b.accountId === editAcctId) b.accountId = null; });
+    hide("acct-modal"); save();
+  }
+
+  /* ---------------- bill actions ---------------- */
+  let editBillId = null;
+  function buildBillSelects() {
+    $("b-cat").innerHTML = CATEGORIES.map(c => `<option value="${c.id}">${c.icon}  ${c.label}</option>`).join("");
+    $("b-freq").innerHTML = FREQUENCIES.map(f => `<option value="${f.id}">${f.label}</option>`).join("");
+    const opts = `<option value="">— none —</option>` + state.accounts.map(a => `<option value="${a.id}">${acctType(a.type).icon}  ${esc(a.name)}</option>`).join("");
+    $("b-acct").innerHTML = opts;
+  }
+  function openBill(id) {
+    editBillId = id || null;
+    buildBillSelects();
+    $("b-cur").textContent = curSymbol();
+    const b = id ? state.bills.find(x => x.id === id) : null;
+    $("bill-modal-title").textContent = b ? "Edit bill" : "Add bill";
+    $("b-name").value = b ? b.name : "";
+    $("b-amt").value = b ? b.amount : "";
+    $("b-cat").value = b ? b.category : "housing";
+    $("b-freq").value = b ? b.freq : "monthly";
+    $("b-due").value = b ? (b.nextDue || todayISO()) : todayISO();
+    $("b-acct").value = b && b.accountId ? b.accountId : "";
+    $("b-autopay").checked = b ? !!b.autopay : false;
+    $("b-notes").value = b ? (b.notes || "") : "";
+    $("b-delete").style.display = b ? "inline-flex" : "none";
+    show("bill-modal"); setTimeout(() => $("b-name").focus(), 60);
+  }
+  function saveBill() {
+    const name = $("b-name").value.trim();
+    const amt = parseFloat($("b-amt").value);
+    if (!name) { $("b-name").focus(); return; }
+    if (isNaN(amt)) { $("b-amt").focus(); return; }
+    const data = {
+      name, amount: amt, category: $("b-cat").value, freq: $("b-freq").value,
+      nextDue: $("b-due").value || todayISO(), accountId: $("b-acct").value || null,
+      autopay: $("b-autopay").checked, notes: $("b-notes").value.trim()
+    };
+    if (editBillId) { Object.assign(state.bills.find(x => x.id === editBillId), data); }
+    else { state.bills.push(Object.assign({ id: uid(), currency: state.settings.currency, paidHistory: [], createdAt: new Date().toISOString() }, data)); }
+    hide("bill-modal"); save();
+  }
+  function markPaid(id) {
+    const b = state.bills.find(x => x.id === id); if (!b || !b.nextDue) return;
+    b.paidHistory = b.paidHistory || [];
+    b.paidHistory.push({ date: todayISO(), amount: b.amount, forDue: b.nextDue });
+    if (b.accountId) {
+      const a = state.accounts.find(x => x.id === b.accountId);
+      if (a) { const nb = (Number(a.balance) || 0) - b.amount; pushHistory(a, nb); a.balance = nb; a.updatedAt = new Date().toISOString(); }
+    }
+    // clear the notified flag for the instance we just paid, then advance
+    clearNotified(b.id + ":" + b.nextDue);
+    b.nextDue = advance(b.nextDue, b.freq);
+    save();
+    toast(`Marked “${b.name}” paid` + (b.nextDue ? ` · next ${fmtDate(b.nextDue)}` : ""));
+  }
+  function deleteBill() {
+    if (!editBillId) return;
+    if (!confirm("Delete this bill?")) return;
+    state.bills = state.bills.filter(b => b.id !== editBillId);
+    hide("bill-modal"); save();
+  }
+
+  /* ---------------- modals ---------------- */
+  function show(id) { $(id).classList.add("show"); }
+  function hide(id) { $(id).classList.remove("show"); }
+  document.querySelectorAll(".modal-bg").forEach(m => m.addEventListener("click", e => { if (e.target === m) m.classList.remove("show"); }));
+  document.addEventListener("keydown", e => { if (e.key === "Escape") document.querySelectorAll(".modal-bg.show").forEach(m => m.classList.remove("show")); });
+
+  /* ---------------- tabs ---------------- */
+  function switchTab(name) {
+    document.querySelectorAll(".tabs button").forEach(b => b.classList.toggle("active", b.dataset.tab === name));
+    document.querySelectorAll(".view").forEach(v => v.classList.toggle("active", v.id === "view-" + name));
+    store.set("tab", name);
+  }
+  document.querySelectorAll(".tabs button").forEach(b => b.onclick = () => switchTab(b.dataset.tab));
+
+  /* ---------------- notifications ---------------- */
+  function updateBell() {
+    const bell = $("bell"), txt = $("bell-txt");
+    const perm = ("Notification" in window) ? Notification.permission : "unsupported";
+    if (perm === "granted") { bell.classList.add("on"); txt.textContent = "Alerts on"; }
+    else { bell.classList.remove("on"); txt.textContent = perm === "denied" ? "Alerts blocked" : "Enable alerts"; }
+  }
+  $("bell").onclick = enableNotifications;
+  $("enable-notif").onclick = enableNotifications;
+  async function enableNotifications() {
+    if (!("Notification" in window)) { toast("Notifications aren't supported in this browser."); return; }
+    if (Notification.permission === "denied") { toast("Notifications are blocked — enable them in your browser's site settings."); return; }
+    let perm = Notification.permission;
+    if (perm !== "granted") perm = await Notification.requestPermission();
+    if (perm === "granted") { await registerBackground(); toast("Alerts enabled ✓"); checkAndNotify(true); }
+    renderSettings(); updateBell();
+  }
+  async function clearNotified(key) {
+    try { const n = (await idbGet("notified")) || {}; if (n[key]) { delete n[key]; await idbSet("notified", n); } } catch {}
+  }
+  async function checkAndNotify(force) {
+    if (!("Notification" in window) || Notification.permission !== "granted") return;
+    let notified = {};
+    try { notified = (await idbGet("notified")) || {}; } catch {}
+    const reg = ("serviceWorker" in navigator) ? await navigator.serviceWorker.getRegistration().catch(() => null) : null;
+    let changed = false, shown = 0;
+    for (const b of state.bills) {
+      if (!b.nextDue) continue;
+      const d = daysUntil(b.nextDue);
+      if (d > state.settings.alertDays) continue;
+      const key = b.id + ":" + b.nextDue;
+      if (notified[key] && !force) continue;
+      const when = d < 0 ? `overdue by ${-d} day${-d === 1 ? "" : "s"}` : d === 0 ? "due today" : `due in ${d} day${d === 1 ? "" : "s"}`;
+      const title = "Bill " + when, body = `${b.name} — ${money(b.amount)}`;
+      try {
+        if (reg && reg.showNotification) await reg.showNotification(title, { body, icon: "icon-192.png", badge: "icon-192.png", tag: key, data: { url: "./" }, requireInteraction: d <= 0 });
+        else new Notification(title, { body, icon: "icon-192.png", tag: key });
+        shown++;
+      } catch {}
+      notified[key] = Date.now();
+      changed = true;
+      if (shown >= 5) break;
+    }
+    if (changed) { try { await idbSet("notified", notified); } catch {} }
+  }
+
+  /* ---------------- service worker + background sync ---------------- */
+  async function registerBackground() {
+    if (!("serviceWorker" in navigator)) return;
+    try {
+      const reg = await navigator.serviceWorker.ready;
+      if ("periodicSync" in reg) {
+        const status = navigator.permissions ? await navigator.permissions.query({ name: "periodic-background-sync" }).catch(() => null) : null;
+        if (!status || status.state === "granted") {
+          await reg.periodicSync.register("bill-check", { minInterval: 12 * 60 * 60 * 1000 }).catch(() => {});
+        }
+      }
+    } catch {}
+    updateBgStatus();
+  }
+  async function updateBgStatus() {
+    const el = $("bg-status"); if (!el) return;
+    if (!("serviceWorker" in navigator)) { el.textContent = "Unsupported"; el.className = "status off"; return; }
+    const reg = await navigator.serviceWorker.getRegistration().catch(() => null);
+    if (reg && "periodicSync" in reg) {
+      try {
+        const tags = await reg.periodicSync.getTags();
+        if (tags.includes("bill-check")) { el.textContent = "On"; el.className = "status on"; return; }
+      } catch {}
+      el.textContent = Notification.permission === "granted" ? "Ready" : "Enable alerts first"; el.className = "status warn"; return;
+    }
+    el.textContent = "Not available here"; el.className = "status off";
+  }
+
+  /* ---------------- export / import / reset ---------------- */
+  $("export-btn").onclick = () => {
+    const blob = new Blob([JSON.stringify({ app: "ledger", version: 1, exportedAt: new Date().toISOString(), accounts: state.accounts, bills: state.bills, settings: state.settings }, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a"); a.href = url; a.download = `ledger-backup-${todayISO()}.json`; a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
+  $("import-btn").onclick = () => $("import-file").click();
+  $("import-file").onchange = (e) => {
+    const file = e.target.files[0]; if (!file) return;
+    const r = new FileReader();
+    r.onload = () => {
+      try {
+        const d = JSON.parse(r.result);
+        if (!d || !Array.isArray(d.accounts) || !Array.isArray(d.bills)) throw new Error("bad file");
+        if (!confirm("Replace all current data with this backup?")) return;
+        state.accounts = d.accounts; state.bills = d.bills;
+        state.settings = Object.assign({ currency: "USD", alertDays: 3 }, d.settings || {});
+        save(); switchTab("overview"); toast("Backup restored ✓");
+      } catch { toast("That doesn't look like a Ledger backup file."); }
+    };
+    r.readAsText(file); e.target.value = "";
+  };
+  $("reset-btn").onclick = () => {
+    if (!confirm("Delete ALL data from this browser? This cannot be undone.")) return;
+    state.accounts = []; state.bills = []; state.settings = { currency: "USD", alertDays: 3 };
+    idbSet("notified", {}).catch(() => {}); idbSet("billSnapshot", { bills: [] }).catch(() => {});
+    save(); switchTab("overview");
+  };
+
+  /* ---------------- settings inputs ---------------- */
+  $("set-currency").onchange = (e) => { state.settings.currency = e.target.value; save(); };
+  $("set-alertdays").onchange = (e) => { let v = parseInt(e.target.value, 10); if (isNaN(v)) v = 3; v = Math.max(0, Math.min(30, v)); state.settings.alertDays = v; e.target.value = v; save(); };
+
+  /* ---------------- modal buttons ---------------- */
+  $("add-acct").onclick = () => openAcct();
+  $("add-bill").onclick = () => openBill();
+  $("a-save").onclick = saveAcct; $("a-cancel").onclick = () => hide("acct-modal"); $("a-delete").onclick = deleteAcct;
+  $("b-save").onclick = saveBill; $("b-cancel").onclick = () => hide("bill-modal"); $("b-delete").onclick = deleteBill;
+  $("a-unlink").onclick = () => {
+    if (!editAcctId) return;
+    const a = state.accounts.find(x => x.id === editAcctId);
+    if (!a || !confirm("Unlink this account from the bank? It stays but stops auto-updating.")) return;
+    a.sync = null; a.source = "manual";
+    hide("acct-modal"); save(); toast("Account unlinked.");
+  };
+
+  /* ---------------- sample data ---------------- */
+  function loadSample() {
+    const t = todayISO();
+    const chk = { id: uid(), name: "Everyday Checking", institution: "Chase", type: "checking", balance: 3240.55, currency: state.settings.currency, updatedAt: new Date().toISOString(), source: "manual", sync: null, history: [{ date: addDays(t, -20), balance: 2980 }, { date: addDays(t, -10), balance: 3510 }, { date: t, balance: 3240.55 }] };
+    const sav = { id: uid(), name: "Emergency Fund", institution: "Ally", type: "savings", balance: 8600, currency: state.settings.currency, updatedAt: new Date().toISOString(), source: "manual", sync: null, history: [{ date: addDays(t, -30), balance: 8100 }, { date: t, balance: 8600 }] };
+    const cc = { id: uid(), name: "Visa", institution: "Capital One", type: "credit", balance: 742.18, currency: state.settings.currency, updatedAt: new Date().toISOString(), source: "manual", sync: null, history: [{ date: addDays(t, -15), balance: 980 }, { date: t, balance: 742.18 }] };
+    state.accounts.push(chk, sav, cc);
+    const mk = (name, amount, category, freq, due, acct, autopay) => ({ id: uid(), name, amount, category, freq, nextDue: due, accountId: acct, autopay, notes: "", currency: state.settings.currency, paidHistory: [], createdAt: new Date().toISOString() });
+    state.bills.push(
+      mk("Rent", 1850, "housing", "monthly", addDays(t, 4), chk.id, false),
+      mk("Electric", 128.4, "utilities", "monthly", addDays(t, 1), chk.id, true),
+      mk("Internet", 69.99, "internet", "monthly", addDays(t, 9), chk.id, true),
+      mk("Car Insurance", 142, "insurance", "monthly", addDays(t, -2), chk.id, false),
+      mk("Netflix", 15.49, "subscription", "monthly", addDays(t, 12), cc.id, true),
+      mk("Car Payment", 389, "loan", "monthly", addDays(t, 18), chk.id, true)
+    );
+    save(); toast("Loaded example data — edit or clear it anytime.");
+  }
+
+  /* ---------------- toast ---------------- */
+  let toastTimer;
+  function toast(msg) {
+    let el = document.getElementById("toast");
+    if (!el) {
+      el = document.createElement("div"); el.id = "toast";
+      el.style.cssText = "position:fixed;left:50%;bottom:24px;transform:translateX(-50%) translateY(20px);background:rgba(10,40,40,0.95);border:1px solid var(--glass-border);color:var(--text);padding:0.7rem 1.1rem;border-radius:12px;font-size:0.86rem;box-shadow:var(--shadow);z-index:100;opacity:0;transition:all 0.3s;backdrop-filter:blur(18px);max-width:88vw;text-align:center;";
+      document.body.appendChild(el);
+    }
+    el.textContent = msg;
+    requestAnimationFrame(() => { el.style.opacity = "1"; el.style.transform = "translateX(-50%) translateY(0)"; });
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => { el.style.opacity = "0"; el.style.transform = "translateX(-50%) translateY(20px)"; }, 2600);
+  }
+
+  /* ---------------- bank sync (SimpleFIN via local backend) ---------------- */
+  function timeAgo(iso) {
+    const s = Math.max(0, (Date.now() - new Date(iso).getTime()) / 1000);
+    if (s < 60) return "just now";
+    const m = Math.floor(s / 60); if (m < 60) return m + "m ago";
+    const h = Math.floor(m / 60); if (h < 24) return h + "h ago";
+    return Math.floor(h / 24) + "d ago";
+  }
+  function api(path, opts) {
+    opts = opts || {};
+    const base = (state.sync.backend || "").replace(/\/+$/, "");
+    return fetch(base + path, Object.assign({}, opts, {
+      headers: Object.assign({ Authorization: "Bearer " + state.sync.token }, opts.headers || {})
+    }));
+  }
+  // Convert a raw bridge balance into the value Ledger stores (liabilities held positive as "owed").
+  function applyRemote(a, remoteBalance) {
+    const flip = (a.sync && typeof a.sync.flip === "boolean") ? a.sync.flip : acctType(a.type).liability;
+    return flip ? -remoteBalance : remoteBalance;
+  }
+  function guessType(r) {
+    const n = (r.name || "").toLowerCase();
+    if (/sav/.test(n)) return "savings";
+    if (/credit|visa|master|amex|discover|card/.test(n)) return "credit";
+    if (/loan|mortgage|auto/.test(n)) return "loan";
+    if (/invest|brokerage|401|ira/.test(n)) return "investment";
+    if (Number(r.balance) < 0) return "credit";
+    return "checking";
+  }
+
+  // Bank sync needs the local http backend, which a hosted HTTPS page can't reach
+  // (mixed content). So the whole feature only surfaces on a local http origin;
+  // on the published GitHub Pages site it stays hidden.
+  function syncAvailable() {
+    const h = location.hostname;
+    return location.protocol === "http:" && (h === "localhost" || h === "127.0.0.1" || h === "::1");
+  }
+  function renderSyncPanel() {
+    const el = $("sync-panel"); if (!el) return;
+    if (!syncAvailable()) { el.style.display = "none"; return; }
+    el.style.display = "";
+    const s = state.sync;
+    const linked = state.accounts.filter(a => a.sync && a.sync.provider === "simplefin").length;
+    const configured = !!(s.backend && s.token);
+    let line;
+    if (!configured) line = "Pull real balances automatically through a SimpleFIN backend running on your Mac. Your bank credentials stay on the backend — never in this app.";
+    else if (!linked) line = `Backend set. Connect a bank and link your accounts.`;
+    else line = `${linked} account${linked === 1 ? "" : "s"} linked · last synced ${s.lastSync ? timeAgo(s.lastSync) : "never"}.`;
+    el.innerHTML = `
+      <div class="head">🔗 Bank sync (SimpleFIN)</div>
+      ${line}
+      <div style="display:flex;gap:0.5rem;margin-top:0.85rem;flex-wrap:wrap">
+        <button class="btn ghost small" id="sync-open">${configured ? "Manage sync" : "Set up bank sync"}</button>
+        ${linked ? `<button class="btn small" id="sync-now-btn">Sync now</button>` : ""}
+      </div>`;
+    $("sync-open").onclick = openSync;
+    const sn = $("sync-now-btn"); if (sn) sn.onclick = () => syncNow(false);
+  }
+
+  const setSyncModal = (html) => { $("sync-modal-inner").innerHTML = html; };
+  function openSync() {
+    show("sync-modal");
+    if (!state.sync.backend || !state.sync.token) renderSyncConfig();
+    else renderSyncManage();
+  }
+
+  function renderSyncConfig() {
+    const s = state.sync;
+    setSyncModal(`
+      <h3>Bank sync setup</h3>
+      <p style="font-size:0.82rem;color:var(--text-dim);margin-bottom:1rem;line-height:1.5">Run the backend (<code>python3 simplefin_server.py</code>), then paste the <b>Backend URL</b> and <b>App token</b> it prints on startup.</p>
+      <div class="field"><label>Backend URL</label><input id="sc-url" value="${esc(s.backend || "http://localhost:8143")}" placeholder="http://localhost:8143" /></div>
+      <div class="field"><label>App token</label><input id="sc-token" value="${esc(s.token || "")}" placeholder="paste the printed token" /></div>
+      <div class="modal-actions"><div class="right"><button class="btn ghost" id="sc-cancel">Cancel</button><button class="btn" id="sc-save">Save &amp; continue</button></div></div>`);
+    $("sc-cancel").onclick = () => hide("sync-modal");
+    $("sc-save").onclick = async () => {
+      const url = $("sc-url").value.trim(), token = $("sc-token").value.trim();
+      if (!url || !token) { toast("Enter the backend URL and app token."); return; }
+      const base = url.replace(/\/+$/, "");
+      try { const r = await fetch(base + "/api/health"); if (!r.ok) throw 0; }
+      catch { toast("Couldn't reach that backend URL — is the server running?"); return; }
+      state.sync.backend = base; state.sync.token = token; store.set("sync", state.sync);
+      renderSyncPanel(); renderSyncManage();
+    };
+  }
+
+  function renderSyncManage() {
+    setSyncModal(`<h3>Bank sync</h3><p id="sm-status" style="font-size:0.86rem;color:var(--text-dim);margin-bottom:1rem">Checking backend…</p><div id="sm-body"></div>`);
+    refreshSyncManage();
+  }
+  async function refreshSyncManage() {
+    const status = $("sm-status"), body = $("sm-body");
+    if (!status) return;
+    let st;
+    try {
+      const r = await api("/api/status");
+      if (r.status === 401) { status.innerHTML = "⚠️ App token rejected by the backend."; body.innerHTML = manageButtons(false, true); wireManage(); return; }
+      st = await r.json();
+    } catch { status.innerHTML = "⚠️ Can't reach the backend. Is <code>simplefin_server.py</code> running?"; body.innerHTML = manageButtons(false, false); wireManage(); return; }
+    const linked = state.accounts.filter(a => a.sync && a.sync.provider === "simplefin").length;
+    status.innerHTML = st.connected
+      ? `✅ Connected · ${st.accountCount} account${st.accountCount === 1 ? "" : "s"} at the bridge · ${linked} linked here${state.sync.lastSync ? ` · synced ${timeAgo(state.sync.lastSync)}` : ""}`
+      : "Backend running — no bank linked yet.";
+    body.innerHTML = manageButtons(st.connected, false);
+    wireManage(st.connected);
+  }
+  function manageButtons(connected, tokenBad) {
+    const auto = state.sync.autoHours || 0;
+    const opts = [[0, "Off"], [6, "Every 6h"], [12, "Every 12h"], [24, "Daily"]]
+      .map(([v, l]) => `<option value="${v}" ${v === auto ? "selected" : ""}>${l}</option>`).join("");
+    return `<div style="display:flex;flex-direction:column;gap:0.65rem">
+      ${connected
+        ? `<button class="btn" id="sm-sync">Sync now</button>
+           <button class="btn ghost" id="sm-remap">Re-link accounts</button>
+           <div class="set-row" style="border:none;padding:0.3rem 0"><div class="lbl" style="font-size:0.86rem">Auto-sync when app opens</div><select id="sm-auto">${opts}</select></div>
+           <button class="btn danger small" id="sm-disc" style="align-self:flex-start">Disconnect bank</button>`
+        : `<button class="btn" id="sm-connect">Connect a bank</button>`}
+      <button class="link-btn" id="sm-config" style="align-self:flex-start">${tokenBad ? "Fix token — " : ""}Change backend settings</button>
+      <div class="modal-actions"><div class="right"><button class="btn ghost" id="sm-close">Close</button></div></div>
+    </div>`;
+  }
+  function wireManage() {
+    const on = (id, fn, ev) => { const e = $(id); if (e) e[ev || "onclick"] = fn; };
+    on("sm-close", () => hide("sync-modal"));
+    on("sm-config", renderSyncConfig);
+    on("sm-connect", () => renderSyncConnect(false));
+    on("sm-remap", () => renderSyncConnect(true));
+    on("sm-sync", async () => { await syncNow(false); refreshSyncManage(); });
+    on("sm-auto", (e) => { state.sync.autoHours = parseInt(e.target.value, 10) || 0; store.set("sync", state.sync); }, "onchange");
+    on("sm-disc", async () => {
+      if (!confirm("Disconnect the bank? Linked accounts stay but stop auto-updating.")) return;
+      try { await api("/api/disconnect", { method: "POST" }); } catch {}
+      state.accounts.forEach(a => { if (a.sync && a.sync.provider === "simplefin") { a.sync = null; a.source = "manual"; } });
+      save(); renderSyncManage(); toast("Bank disconnected.");
+    });
+  }
+
+  function renderSyncConnect(remap) {
+    if (remap) {
+      setSyncModal(`<h3>Re-link accounts</h3><p style="color:var(--text-dim);font-size:0.86rem">Loading accounts…</p>`);
+      api("/api/accounts").then(r => r.json()).then(d => renderSyncMap(d.accounts || []))
+        .catch(() => { toast("Couldn't load accounts from the backend."); renderSyncManage(); });
+      return;
+    }
+    setSyncModal(`
+      <h3>Connect a bank</h3>
+      <p style="font-size:0.82rem;color:var(--text-dim);margin-bottom:1rem;line-height:1.5">Paste a SimpleFIN <b>setup token</b> from your SimpleFIN Bridge account. To try it with sample data, just type <b>demo</b>.</p>
+      <div class="field"><label>Setup token</label><textarea id="cn-token" placeholder="paste setup token, or type: demo"></textarea></div>
+      <div class="modal-actions"><div class="right"><button class="btn ghost" id="cn-back">Back</button><button class="btn" id="cn-go">Connect</button></div></div>`);
+    $("cn-back").onclick = renderSyncManage;
+    $("cn-go").onclick = async () => {
+      const token = $("cn-token").value.trim();
+      if (!token) { toast("Paste a setup token (or type demo)."); return; }
+      const btn = $("cn-go"); btn.disabled = true; btn.textContent = "Connecting…";
+      try {
+        const res = await api("/api/claim", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ setupToken: token }) });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || data.error || ("HTTP " + res.status));
+        renderSyncMap(data.accounts || []);
+      } catch (e) { toast("Connect failed: " + e.message); btn.disabled = false; btn.textContent = "Connect"; }
+    };
+  }
+
+  function acctOptions(sel) {
+    const o = (v, l) => `<option value="${v}" ${v === sel ? "selected" : ""}>${l}</option>`;
+    return o("__new", "＋ Create new account") + o("__skip", "Skip") +
+      state.accounts.map(a => o(a.id, esc(a.name))).join("");
+  }
+  function defaultTarget(r) {
+    const bySync = state.accounts.find(a => a.sync && a.sync.remoteId === r.remoteId);
+    if (bySync) return bySync.id;
+    const byName = state.accounts.find(a => a.name.toLowerCase() === (r.name || "").toLowerCase());
+    return byName ? byName.id : "__new";
+  }
+  function renderSyncMap(accounts) {
+    if (!accounts.length) {
+      setSyncModal(`<h3>No accounts</h3><p style="color:var(--text-dim);font-size:0.86rem">The bridge returned no accounts.</p><div class="modal-actions"><div class="right"><button class="btn" id="mp-x">Close</button></div></div>`);
+      $("mp-x").onclick = renderSyncManage; return;
+    }
+    const rows = accounts.map((r, i) => `
+      <div class="field" style="margin-bottom:0.7rem">
+        <label>${esc(r.name || "Account")} · ${esc(r.org || "")} · ${money(r.balance)}</label>
+        <select data-i="${i}" class="mp-sel">${acctOptions(defaultTarget(r))}</select>
+      </div>`).join("");
+    setSyncModal(`
+      <h3>Link accounts</h3>
+      <p style="font-size:0.82rem;color:var(--text-dim);margin-bottom:0.9rem">Choose where each bank account lands in Ledger.</p>
+      ${rows}
+      <div class="modal-actions"><div class="right"><button class="btn ghost" id="mp-cancel">Cancel</button><button class="btn" id="mp-save">Save links</button></div></div>`);
+    $("mp-cancel").onclick = renderSyncManage;
+    $("mp-save").onclick = () => {
+      const sels = Array.from(document.querySelectorAll(".mp-sel")).sort((a, b) => a.dataset.i - b.dataset.i).map(s => s.value);
+      saveLinks(accounts, sels);
+    };
+  }
+  function saveLinks(accounts, sels) {
+    accounts.forEach((r, i) => {
+      const choice = sels[i];
+      if (choice === "__skip") return;
+      let a;
+      if (choice === "__new") {
+        a = { id: uid(), name: r.name || "Account", institution: r.org || "", type: guessType(r),
+              balance: 0, currency: state.settings.currency, updatedAt: new Date().toISOString(),
+              source: "simplefin", sync: null, history: [] };
+        state.accounts.push(a);
+      } else {
+        a = state.accounts.find(x => x.id === choice);
+        if (!a) return;
+        a.source = "simplefin";
+      }
+      a.sync = { provider: "simplefin", remoteId: r.remoteId, org: r.org || "",
+                 flip: acctType(a.type).liability, rawBalance: r.balance, lastSync: new Date().toISOString() };
+      const nb = applyRemote(a, r.balance);
+      pushHistory(a, nb); a.balance = nb; a.updatedAt = new Date().toISOString();
+    });
+    state.sync.lastSync = new Date().toISOString();
+    hide("sync-modal"); save(); switchTab("accounts"); toast("Accounts linked ✓");
+  }
+
+  async function syncNow(silent) {
+    const s = state.sync;
+    if (!s.backend || !s.token) { if (!silent) openSync(); return; }
+    try {
+      // Manual "Sync now" forces a fresh pull; auto-sync respects the backend cache.
+      const res = await api("/api/accounts" + (silent ? "" : "?force=1"));
+      if (res.status === 409) { if (!silent) toast("Backend isn't linked to a bank yet."); return; }
+      if (res.status === 401) { if (!silent) toast("App token rejected — check backend settings."); return; }
+      if (!res.ok) { if (!silent) toast("Sync failed (" + res.status + ")."); return; }
+      const data = await res.json();
+      const remote = {}; (data.accounts || []).forEach(r => { remote[r.remoteId] = r; });
+      let updated = 0;
+      state.accounts.forEach(a => {
+        if (!a.sync || a.sync.provider !== "simplefin") return;
+        const r = remote[a.sync.remoteId]; if (!r) return;
+        a.sync.rawBalance = r.balance;
+        const nb = applyRemote(a, r.balance);
+        if (Math.abs((Number(a.balance) || 0) - nb) > 0.005) { pushHistory(a, nb); a.balance = nb; updated++; }
+        a.updatedAt = new Date().toISOString(); a.sync.lastSync = a.updatedAt;
+      });
+      s.lastSync = new Date().toISOString(); save();
+      if (!silent) toast(updated ? `Synced · ${updated} balance${updated === 1 ? "" : "s"} updated` : "Synced · all up to date");
+      if (data.errors && data.errors.length && !silent) toast("Bridge notice: " + (data.errors[0].message || data.errors[0]));
+    } catch { if (!silent) toast("Could not reach the sync backend."); }
+  }
+
+  function maybeAutoSync() {
+    if (!syncAvailable()) return;
+    const s = state.sync;
+    if (!s.backend || !s.token || !s.autoHours) return;
+    if (!state.accounts.some(a => a.sync && a.sync.provider === "simplefin")) return;
+    const last = s.lastSync ? new Date(s.lastSync).getTime() : 0;
+    if (Date.now() - last >= s.autoHours * 3600000) syncNow(true);
+  }
+
+  /* ---------------- boot ---------------- */
+  if ("serviceWorker" in navigator) {
+    window.addEventListener("load", () => navigator.serviceWorker.register("sw.js").then(() => { updateBgStatus(); }).catch(() => {}));
+  }
+  if (location.protocol === "file:") {
+    const b = document.createElement("div");
+    b.style.cssText = "background:rgba(248,113,113,0.16);border:1px solid rgba(248,113,113,0.5);color:#ffd9d9;padding:0.75rem 1rem;border-radius:14px;font-size:0.82rem;line-height:1.55;margin-bottom:0.3rem";
+    b.innerHTML = "⚠️ This page was opened directly as a file. Bank sync, install, and notifications won't work here. Serve it over http instead: run <code>python3 -m http.server 8142 --directory budget</code> and open <b>http://localhost:8142</b>.";
+    const wrap = document.querySelector(".wrap");
+    wrap.insertBefore(b, wrap.firstChild);
+  }
+  switchTab(store.get("tab", "overview"));
+  renderAll();
+  syncSnapshot();
+  // foreground due-date check on open, and periodically while the app stays open
+  setTimeout(() => checkAndNotify(), 1200);
+  setInterval(() => checkAndNotify(), 30 * 60 * 1000);
+  setTimeout(() => maybeAutoSync(), 1500);
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) { renderAll(); checkAndNotify(); } });
+})();
+</script>
+</body>
+</html>
